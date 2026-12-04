@@ -1,5 +1,5 @@
 /**
- * ПР №2 — API карты магазина (Leaflet + OpenStreetMap)
+ * ПР №2 — карта магазина (Leaflet + OpenStreetMap) и погода.
  */
 (function () {
   "use strict";
@@ -15,7 +15,8 @@
     const mapEl = document.getElementById("store-map");
     const panel = document.getElementById("contact-panel");
     if (!mapEl || !panel) return;
-    const h = Math.max(panel.offsetHeight - 48, 280);
+    // Высота карты = высота колонки контактов
+    const h = Math.max(panel.offsetHeight, 280);
     mapEl.style.height = h + "px";
   }
 
@@ -28,12 +29,13 @@
     const map = L.map(el, {
       scrollWheelZoom: false,
       zoomControl: true,
-      attributionControl: false,
+      attributionControl: true,
     }).setView([STORE.lat, STORE.lng], 15);
 
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
-      attribution: "",
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
     }).addTo(map);
 
     const icon = L.divIcon({
@@ -70,15 +72,7 @@
     if (!box) return;
 
     try {
-      const url =
-        "https://api.open-meteo.com/v1/forecast?latitude=" +
-        STORE.lat +
-        "&longitude=" +
-        STORE.lng +
-        "&current=temperature_2m,weather_code&timezone=Europe%2FMoscow";
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("weather http " + res.status);
-      const data = await res.json();
+      const data = await window.KubikAPI.getWeather(STORE.lat, STORE.lng);
       const t = data.current?.temperature_2m;
       const code = data.current?.weather_code;
       const hint = weatherHint(code);

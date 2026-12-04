@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Товар — Кубик &amp; Ко</title>
   <meta name="description" content="Карточка настольной игры в магазине «Кубик & Ко».">
-  <link rel="stylesheet" href="Style.css">
+  <link rel="stylesheet" href="css/style.css">
   <link rel="icon" href="images/logo.jpg" type="image/jpeg">
 </head>
 <body>
@@ -56,7 +56,7 @@
           <h2>Оформить заказ</h2>
           <p class="hint">Войдите в аккаунт, укажите контакты и способ получения.</p>
 
-          <form id="form-order" class="order-form" data-price="2490" data-product="" novalidate>
+          <form id="form-order" class="order-form" novalidate>
             <label>Имя получателя
               <input type="text" name="customer" required minlength="2" placeholder="Иван Иванов" autocomplete="name">
             </label>
@@ -102,41 +102,9 @@
     </div>
   </footer>
 
-  <script src="js/games.js"></script>
-  <script src="js/app.js"></script>
-  <script>
-    (function () {
-      const params = new URLSearchParams(window.location.search);
-      const game = window.getKubikGame(params.get("id") || "carcassonne");
-      document.title = game.title + " — Кубик & Ко";
-      document.getElementById("product-breadcrumb").innerHTML =
-        '<a href="index.html">Главная</a> · <a href="catalog.html">Каталог</a> · ' + game.short;
-      document.getElementById("product-image").src = game.image;
-      document.getElementById("product-image").alt = game.title;
-      document.getElementById("product-title").textContent = game.title;
-      document.getElementById("product-desc").textContent = game.desc;
-      document.getElementById("product-price").textContent = game.price.toLocaleString("ru-RU") + " ₽";
-      const badge = document.getElementById("product-badge");
-      if (game.badge) {
-        badge.hidden = false;
-        badge.textContent = game.badge;
-      }
-      document.getElementById("product-specs").innerHTML =
-        "<div class='spec'><dt>Игроки</dt><dd>" + game.players + " человек</dd></div>" +
-        "<div class='spec'><dt>Время партии</dt><dd>" + game.time + "</dd></div>" +
-        "<div class='spec'><dt>Возраст</dt><dd>от " + game.age.replace("+", "") + " лет</dd></div>" +
-        "<div class='spec'><dt>Жанр</dt><dd>" + game.genre + "</dd></div>" +
-        "<div class='spec'><dt>Сложность</dt><dd>" + game.difficulty + "</dd></div>" +
-        "<div class='spec'><dt>Издатель</dt><dd>" + game.publisher + "</dd></div>";
-      document.getElementById("product-box").innerHTML = game.box
-        .map(function (item) { return "<li>" + item + "</li>"; })
-        .join("");
-      const form = document.getElementById("form-order");
-      form.dataset.price = String(game.price);
-      form.dataset.product = game.title;
-      document.getElementById("order-total").textContent =
-        game.price.toLocaleString("ru-RU") + " ₽";
-    })();
-  </script>
+  <script src="js/api.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/product.js"></script>
 </body>
 </html>
