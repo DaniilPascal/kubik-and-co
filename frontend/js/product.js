@@ -4,31 +4,41 @@
 (function () {
   "use strict";
 
+  const QTY_MIN = 1;
+  const QTY_MAX = 10;
   let currentGame = null;
+
+  function clampQty(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return QTY_MIN;
+    return Math.min(QTY_MAX, Math.max(QTY_MIN, Math.round(n)));
+  }
 
   async function loadProduct() {
     if (!document.getElementById("product-title")) return;
 
     const params = new URLSearchParams(window.location.search);
-    const id = params.get("id") || "carcassonne";
+    const id = params.get("id");
+    if (!id) {
+      showNotFound();
+      return;
+    }
+
     const { res, data } = await window.KubikAPI.getGame(id);
 
     if (!res.ok || !data.ok || !data.game) {
-      document.getElementById("product-title").textContent = "Игра не найдена";
-      document.getElementById("product-desc").textContent =
-        "Проверьте ссылку или вернитесь в каталог.";
-      const form = document.getElementById("form-order");
-      if (form) form.hidden = true;
+      showNotFound();
       return;
     }
 
     const game = data.game;
     currentGame = game;
+    const esc = window.KubikUI.escapeHtml;
 
     document.title = game.title + " — Кубик & Ко";
     document.getElementById("product-breadcrumb").innerHTML =
       '<a href="index.html">Главная</a> · <a href="catalog.html">Каталог</a> · ' +
-      window.KubikUI.escapeHtml(game.short);
+      esc(game.short);
     document.getElementById("product-image").src = game.image;
     document.getElementById("product-image").alt = game.title;
     document.getElementById("product-title").textContent = game.title;
@@ -46,35 +56,54 @@
 
     document.getElementById("product-specs").innerHTML =
       "<div class='spec'><dt>Игроки</dt><dd>" +
-      game.players +
+      esc(game.players) +
       " человек</dd></div>" +
       "<div class='spec'><dt>Время партии</dt><dd>" +
-      game.time +
+      esc(game.time) +
       "</dd></div>" +
       "<div class='spec'><dt>Возраст</dt><dd>от " +
-      String(game.age).replace("+", "") +
+      esc(String(game.age).replace("+", "")) +
       " лет</dd></div>" +
       "<div class='spec'><dt>Жанр</dt><dd>" +
-      game.genre +
+      esc(game.genre) +
       "</dd></div>" +
       "<div class='spec'><dt>Сложность</dt><dd>" +
-      game.difficulty +
+      esc(game.difficulty) +
       "</dd></div>" +
       "<div class='spec'><dt>Издатель</dt><dd>" +
-      game.publisher +
+      esc(game.publisher) +
       "</dd></div>";
 
     document.getElementById("product-box").innerHTML = (game.box || [])
       .map(function (item) {
-        return "<li>" + window.KubikUI.escapeHtml(item) + "</li>";
+        return "<li>" + esc(item) + "</li>";
       })
       .join("");
 
     const form = document.getElementById("form-order");
-    form.dataset.gameId = game.id;
-    form.dataset.price = String(game.price);
-    form.dataset.product = game.title;
+    if (form) {
+      form.hidden = false;
+      form.dataset.gameId = game.id;
+      form.dataset.price = String(game.price);
+    }
     refreshTotal();
+  }
+
+  function showNotFound() {
+    currentGame = null;
+    document.title = "Игра не найдена — Кубик & Ко";
+    document.getElementById("product-title").textContent = "Игра не найдена";
+    document.getElementById("product-desc").textContent =
+      "Проверьте ссылку или вернитесь в каталог.";
+    document.getElementById("product-price").textContent = "";
+    document.getElementById("product-specs").innerHTML = "";
+    document.getElementById("product-box").innerHTML = "";
+    const badge = document.getElementById("product-badge");
+    if (badge) badge.hidden = true;
+    const form = document.getElementById("form-order");
+    if (form) form.hidden = true;
+    const totalEl = document.getElementById("order-total");
+    if (totalEl) totalEl.textContent = "";
   }
 
   function refreshTotal() {
@@ -83,7 +112,7 @@
     const totalEl = document.getElementById("order-total");
     if (!form || !qtyInput || !totalEl) return;
     const unitPrice = Number(form.dataset.price || 0);
-    const qty = Math.max(1, Number(qtyInput.value) || 1);
+    const qty = clampQty(qtyInput.value);
     qtyInput.value = qty;
     totalEl.textContent = (unitPrice * qty).toLocaleString("ru-RU") + " ₽";
   }
@@ -93,11 +122,18 @@
     if (!form) return;
 
     const qtyInput = form.querySelector('[name="qty"]');
-    qtyInput?.addEventListener("input", refreshTotal);
+    if (qtyInput) {
+      qtyInput.min = String(QTY_MIN);
+      qtyInput.max = String(QTY_MAX);
+      qtyInput.addEventListener("input", refreshTotal);
+      qtyInput.addEventListener("change", refreshTotal);
+      qtyInput.addEventListener("blur", refreshTotal);
+    }
+
     form.querySelectorAll("[data-qty]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const delta = Number(btn.dataset.qty);
-        qtyInput.value = Math.max(1, (Number(qtyInput.value) || 1) + delta);
+        qtyInput.value = clampQty((Number(qtyInput.value) || 1) + delta);
         refreshTotal();
       });
     });
@@ -112,14 +148,15 @@
       }
 
       if (!currentGame) {
-        window.KubikUI.toast("Игра не загружена", "error");
+        window.KubikUI.toast("Игра не найдена", "error");
         return;
       }
 
       const name = form.customer.value.trim();
       const phone = form.phone.value.trim();
       const delivery = form.delivery.value;
-      const qty = Number(qtyInput.value) || 1;
+      const qty = clampQty(qtyInput.value);
+      qtyInput.value = qty;
       const err = form.querySelector(".form-error");
 
       if (err) {
@@ -142,6 +179,7 @@
         return;
       }
 
+      // Только game_id, qty, контакты и доставка — без total
       const payload = {
         game_id: currentGame.id,
         qty,

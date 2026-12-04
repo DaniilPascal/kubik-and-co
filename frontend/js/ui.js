@@ -4,6 +4,13 @@
 (function () {
   "use strict";
 
+  function prefersReducedMotion() {
+    return (
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
   function toast(message, type) {
     let box = document.querySelector(".toast-box");
     if (!box) {
@@ -28,6 +35,16 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  let focusTrapHandler = null;
+
+  function getFocusable(container) {
+    return Array.from(
+      container.querySelectorAll(
+        'a[href], button:not([disabled]), textarea, input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => el.offsetParent !== null || el === document.activeElement);
   }
 
   function ensureAuthModal() {
@@ -107,7 +124,9 @@
     }
     clearFormErrors(modal);
     const focusEl = modal.querySelector(
-      target === "register" ? "#form-register input[name='name']" : "#form-login input[name='email']"
+      target === "register"
+        ? "#form-register input[name='name']"
+        : "#form-login input[name='email']"
     );
     focusEl?.focus();
   }
@@ -126,6 +145,36 @@
     err.hidden = false;
   }
 
+  function enableFocusTrap(modal) {
+    disableFocusTrap();
+    const dialog = modal.querySelector(".modal__dialog");
+    focusTrapHandler = (e) => {
+      if (e.key !== "Tab" || !modal.classList.contains("is-open")) return;
+      const nodes = getFocusable(dialog);
+      if (!nodes.length) {
+        e.preventDefault();
+        return;
+      }
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", focusTrapHandler);
+  }
+
+  function disableFocusTrap() {
+    if (focusTrapHandler) {
+      document.removeEventListener("keydown", focusTrapHandler);
+      focusTrapHandler = null;
+    }
+  }
+
   function openAuthModal(tab) {
     ensureAuthModal();
     const modal = document.getElementById("auth-modal");
@@ -133,6 +182,7 @@
     modal.setAttribute("aria-hidden", "false");
     document.body.classList.add("modal-open");
     switchAuthTab(tab || "login");
+    enableFocusTrap(modal);
   }
 
   function closeAuthModal() {
@@ -141,11 +191,13 @@
     modal.classList.remove("is-open");
     modal.setAttribute("aria-hidden", "true");
     document.body.classList.remove("modal-open");
+    disableFocusTrap();
   }
 
   function initReveal() {
     const items = document.querySelectorAll("[data-reveal]");
-    if (!items.length || !("IntersectionObserver" in window)) {
+    if (!items.length) return;
+    if (prefersReducedMotion() || !("IntersectionObserver" in window)) {
       items.forEach((el) => el.classList.add("is-revealed"));
       return;
     }
@@ -165,7 +217,7 @@
 
   function initCollageMotion() {
     const collage = document.querySelector(".collage");
-    if (!collage) return;
+    if (!collage || prefersReducedMotion()) return;
     collage.addEventListener("mousemove", (e) => {
       const rect = collage.getBoundingClientRect();
       const x = (e.clientX - rect.left) / rect.width - 0.5;
@@ -193,9 +245,13 @@
     switchAuthTab,
     initReveal,
     initCollageMotion,
+    prefersReducedMotion,
   };
 
   document.addEventListener("DOMContentLoaded", () => {
+    if (prefersReducedMotion()) {
+      document.documentElement.classList.add("reduced-motion");
+    }
     ensureAuthModal();
     initReveal();
     initCollageMotion();

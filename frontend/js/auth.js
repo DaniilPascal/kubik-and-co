@@ -1,14 +1,17 @@
 /**
  * Вход, регистрация, шапка, страница БД.
+ * Доступ админа — только серверная сессия; localStorage хранит имя для шапки.
  */
 (function () {
   "use strict";
 
-  const STORAGE_SESSION = "kubik_session";
+  const STORAGE_PROFILE = "kubik_profile";
+  /** Флаг админа только из ответа /api/me (в памяти), не из localStorage */
+  let serverIsAdmin = false;
 
   function getSession() {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_SESSION) || "null");
+      return JSON.parse(localStorage.getItem(STORAGE_PROFILE) || "null");
     } catch {
       return null;
     }
@@ -16,25 +19,28 @@
 
   function setSession(user) {
     if (user) {
+      // Только данные для шапки — без прав доступа
       localStorage.setItem(
-        STORAGE_SESSION,
+        STORAGE_PROFILE,
         JSON.stringify({
           id: user.id,
           email: user.email,
           name: user.name,
-          is_admin: user.is_admin ? 1 : 0,
         })
       );
+      serverIsAdmin = !!(user.is_admin === 1 || user.is_admin === true);
     } else {
-      localStorage.removeItem(STORAGE_SESSION);
+      localStorage.removeItem(STORAGE_PROFILE);
+      // совместимость со старым ключом
+      localStorage.removeItem("kubik_session");
+      serverIsAdmin = false;
     }
     updateAuthUI();
     window.dispatchEvent(new CustomEvent("kubik:session", { detail: user || null }));
   }
 
   function isAdmin() {
-    const s = getSession();
-    return !!(s && (s.is_admin === 1 || s.is_admin === true));
+    return serverIsAdmin;
   }
 
   function updateDbNav() {
@@ -47,10 +53,10 @@
     const slot = document.getElementById("auth-slot");
     if (!slot) return;
     const session = getSession();
-    if (session) {
+    if (session && session.name) {
       slot.innerHTML =
         '<span class="user-chip" title="' +
-        window.KubikUI.escapeHtml(session.email) +
+        window.KubikUI.escapeHtml(session.email || "") +
         '">👤 ' +
         window.KubikUI.escapeHtml(session.name) +
         '</span><button type="button" class="btn-auth btn-auth--out" id="btn-logout">Выйти</button>';
@@ -164,12 +170,27 @@
       html += "<tr>";
       headers.forEach((h) => {
         const v = row[h] == null ? "" : String(row[h]);
-        html += "<td>" + v.replace(/</g, "&lt;") + "</td>";
+        html += "<td>" + window.KubikUI.escapeHtml(v) + "</td>";
       });
       html += "</tr>";
     });
     html += "</tbody></table>";
     return html;
+  }
+
+  function showDbLocked(status, message) {
+    const locked = document.getElementById("db-locked");
+    const content = document.getElementById("db-content");
+    if (locked) locked.hidden = false;
+    if (content) {
+      content.hidden = true;
+      content.innerHTML = content.innerHTML; // тело таблиц не показываем
+    }
+    const users = document.getElementById("users-table");
+    const orders = document.getElementById("orders-table");
+    if (users) users.innerHTML = "";
+    if (orders) orders.innerHTML = "";
+    if (status) status.textContent = message;
   }
 
   async function loadDbPage() {
@@ -178,24 +199,25 @@
     const status = document.getElementById("db-status");
     if (!locked || !content || !status) return;
 
-    if (!isAdmin()) {
-      locked.hidden = false;
-      content.hidden = true;
-      status.textContent = "Раздел доступен только администратору сайта.";
-      return;
-    }
-
-    locked.hidden = true;
-    content.hidden = false;
-
+    // Не доверяем localStorage: сначала спрашиваем сервер
     try {
       const st = await window.KubikAPI.getDbStatus();
       if (!st.res.ok || !st.data.ok) {
-        locked.hidden = false;
-        content.hidden = true;
-        status.textContent = st.data.error || "Нет доступа к БД";
+        serverIsAdmin = false;
+        updateDbNav();
+        showDbLocked(
+          status,
+          st.res.status === 401 || st.res.status === 403
+            ? "Раздел доступен только администратору сайта."
+            : st.data.error || "Нет доступа к БД"
+        );
         return;
       }
+
+      serverIsAdmin = true;
+      updateDbNav();
+      locked.hidden = true;
+      content.hidden = false;
       status.textContent =
         "СУБД: " +
         st.data.db +
@@ -207,12 +229,20 @@
         st.data.orders;
 
       const users = await window.KubikAPI.getUsers();
+      if (!users.res.ok || !users.data.ok) {
+        showDbLocked(status, users.data.error || "Нет доступа к пользователям");
+        return;
+      }
       document.getElementById("users-table").innerHTML = tableHTML(
         ["id", "name", "email", "is_admin", "created_at"],
         users.data.users || []
       );
 
       const orders = await window.KubikAPI.getOrders();
+      if (!orders.res.ok || !orders.data.ok) {
+        showDbLocked(status, orders.data.error || "Нет доступа к заказам");
+        return;
+      }
       document.getElementById("orders-table").innerHTML = tableHTML(
         [
           "id",
@@ -229,7 +259,10 @@
         orders.data.orders || []
       );
     } catch (e) {
-      status.textContent = "Сервер не запущен. В терминале: cd backend && python3 wsgi.py";
+      showDbLocked(
+        status,
+        "Сервер не запущен. В терминале: cd backend && python3 wsgi.py"
+      );
     }
   }
 
@@ -248,15 +281,24 @@
     loginForm?.addEventListener("submit", onLogin);
     registerForm?.addEventListener("submit", onRegister);
 
+    // Старый ключ с is_admin больше не даёт прав
+    localStorage.removeItem("kubik_session");
+
+    // Показать имя из localStorage сразу, права — только после /api/me
+    updateAuthUI();
+
     try {
       const { res, data } = await window.KubikAPI.me();
       if (res.ok && data.ok && data.user) {
         setSession(data.user);
       } else {
-        updateAuthUI();
+        serverIsAdmin = false;
+        // имя в шапке можно оставить из профиля, но без прав
+        updateDbNav();
       }
     } catch {
-      updateAuthUI();
+      serverIsAdmin = false;
+      updateDbNav();
     }
 
     loadDbPage();

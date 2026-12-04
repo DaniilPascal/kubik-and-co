@@ -55,10 +55,9 @@ def require_login(view):
 def require_admin(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if not current_user_id():
-            return jsonify({"ok": False, "error": "Нужна авторизация"}), 401
-        if not is_admin_session():
-            return jsonify({"ok": False, "error": "Только для администратора"}), 403
+        # Без админ-сессии — 401, тело таблицы не отдаём
+        if not current_user_id() or not is_admin_session():
+            return jsonify({"ok": False, "error": "Нужна сессия администратора"}), 401
         return view(*args, **kwargs)
 
     return wrapped

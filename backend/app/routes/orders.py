@@ -27,14 +27,14 @@ def create_order():
         return jsonify({"ok": False, "error": "Укажите имя получателя"}), 400
     if len(phone) < 10:
         return jsonify({"ok": False, "error": "Введите корректный телефон"}), 400
-    if qty < 1:
-        return jsonify({"ok": False, "error": "Некорректные данные заказа"}), 400
+    if qty < 1 or qty > 10:
+        return jsonify({"ok": False, "error": "Количество должно быть от 1 до 10"}), 400
 
     game = get_game(game_id)
     if not game:
         return jsonify({"ok": False, "error": "Игра не найдена"}), 404
 
-    # Цена считается только на сервере
+    # total из клиента игнорируется; цена только из каталога на сервере
     product = game["title"]
     total = int(game["price"]) * qty
 
@@ -56,19 +56,17 @@ def create_order():
 def list_orders():
     from ..auth import is_admin_session
 
+    # Список заказов для БД — только администратор (401 без админ-сессии)
+    if not is_admin_session():
+        return jsonify({"ok": False, "error": "Нужна сессия администратора"}), 401
+
     db = get_db()
-    if is_admin_session():
-        rows = db.execute(
-            """
-            SELECT o.*, u.email AS user_email, u.name AS user_name
-            FROM orders o
-            JOIN users u ON u.id = o.user_id
-            ORDER BY o.id DESC
-            """
-        ).fetchall()
-    else:
-        rows = db.execute(
-            "SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC",
-            (current_user_id(),),
-        ).fetchall()
+    rows = db.execute(
+        """
+        SELECT o.*, u.email AS user_email, u.name AS user_name
+        FROM orders o
+        JOIN users u ON u.id = o.user_id
+        ORDER BY o.id DESC
+        """
+    ).fetchall()
     return jsonify({"ok": True, "orders": [dict(r) for r in rows]})

@@ -937,27 +937,65 @@ body.modal-open {
 }
 
 .catalog-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto auto;
+  gap: 0.75rem;
+  align-items: end;
   margin-bottom: 1.25rem;
 }
 
-.filter-chip {
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
   font-family: "Manrope", sans-serif;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  padding: 0.4rem 0.75rem;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--muted);
-  cursor: pointer;
+  color: var(--ink);
 }
 
-.filter-chip.is-active {
-  background: var(--felt);
-  color: var(--white);
-  border-color: var(--felt);
+.filter-field input,
+.filter-field select {
+  font-family: "Manrope", sans-serif;
+  font-weight: 500;
+  font-size: 0.9rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  width: 100%;
+}
+
+.filter-submit,
+.filter-reset {
+  white-space: nowrap;
+}
+
+.catalog-empty {
+  margin: 0 0 1rem;
+  padding: 1.25rem 1rem;
+  border: 1px dashed var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  font-family: "Manrope", sans-serif;
+  text-align: center;
+}
+
+.catalog.catalog--full,
+#catalog-grid {
+  min-height: 220px;
+}
+
+@media (max-width: 900px) {
+  .catalog-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .catalog-filters {
+    grid-template-columns: 1fr;
+  }
 }
 
 .auth-form label,
@@ -1196,7 +1234,9 @@ body.modal-open {
 }
 
 .leaflet-control-attribution {
-  display: none !important;
+  display: block !important;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.85) !important;
 }
 
 .store-weather--compact {
@@ -1252,4 +1292,24 @@ body.modal-open {
 
 .collage img {
   transition: transform 0.35s ease, translate 0.2s ease, z-index 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .collage img {
+    transition: none !important;
+    translate: 0 0 !important;
+  }
+
+  .toast,
+  .modal__dialog,
+  .auth-form.shake {
+    transition: none !important;
+    animation: none !important;
+  }
 }
