@@ -13,46 +13,55 @@
 | Слой | Технологии |
 |---|---|
 | Frontend | HTML5, CSS3, JavaScript |
-| Backend | Flask |
+| Backend | Flask (app factory + blueprints) |
 | БД | SQLite (2 таблицы: `users`, `orders`) |
 | API | Leaflet / OpenStreetMap, Open-Meteo |
-
----
-
-## Практики
-
-| № | Содержание |
-|---|---|
-| **ПР1** | Вёрстка: главная, карточка товара, контакты, логотип, абсолютное позиционирование изображений |
-| **ПР2** | Динамика JS: формы входа/регистрации и заказа, карта магазина, погода |
-| **ПР3** | SQLite + Flask API, сохранение пользователей и заказов |
-| **ПР4** | Развёртывание на хостинге (Render) |
-
-Техническое задание: [ТЗ.md](ТЗ.md)
 
 ---
 
 ## Структура проекта
 
 ```
-web/
-├── index.html          # Главная
-├── product.html        # Карточка «Каркассон» + форма заказа
-├── contacts.html       # Контакты + карта
-├── db.html             # Просмотр таблиц БД
-├── Style.css
-├── js/
-│   ├── app.js          # Авторизация, заказ, UI
-│   └── map.js          # Leaflet + Open-Meteo
-├── images/
-├── database/
-│   ├── schema.sql
-│   └── kubik.db
-├── server.py           # Flask API
-├── wsgi.py             # Вход для хостинга
+├── frontend/                 # Статика сайта (отдаёт Flask)
+│   ├── index.html
+│   ├── catalog.html
+│   ├── product.html
+│   ├── contacts.html
+│   ├── db.html
+│   ├── css/style.css
+│   ├── js/
+│   │   ├── api.js            # все fetch-запросы
+│   │   ├── auth.js           # вход, регистрация, шапка, БД
+│   │   ├── catalog.js        # список, фильтры, адресная строка
+│   │   ├── product.js        # карточка и форма заказа
+│   │   ├── map.js
+│   │   └── ui.js             # модалка, тосты, фокус
+│   └── images/
+├── backend/
+│   ├── wsgi.py               # точка входа
+│   ├── requirements.txt
+│   ├── app/
+│   │   ├── __init__.py       # create_app + маршруты
+│   │   ├── config.py
+│   │   ├── db.py
+│   │   ├── auth.py           # сессия и проверка админа
+│   │   ├── games_data.py     # каталог и цены на сервере
+│   │   └── routes/
+│   │       ├── auth.py
+│   │       ├── catalog.py    # GET /api/games
+│   │       ├── orders.py
+│   │       └── admin.py
+│   └── database/
+│       ├── schema.sql
+│       └── kubik.db
+├── Procfile
 ├── requirements.txt
-└── Procfile
+└── README.md
 ```
+
+Flask отдаёт **только** `frontend/`. Запросы к `server.py`, `wsgi.py`, `database/` и т.п. возвращают **404**.
+
+Цены берутся из `GET /api/games` / `GET /api/games/<id>` — массив в браузере не является источником цены. Итоговая сумма заказа считается на сервере.
 
 ---
 
@@ -61,38 +70,44 @@ web/
 Нужны Python 3.8+ и pip.
 
 ```bash
-cd web
 pip3 install -r requirements.txt
-python3 server.py
+cd backend
+python3 wsgi.py
 ```
+
+Откройте http://127.0.0.1:5000/
 
 ### Быстрая проверка
 
 1. **Войти** → регистрация → имя появится в шапке  
 2. **Каталог** → оформить заказ  
-3. **/db.html** → увидеть записи в `users` и `orders`  
+3. **/db.html** → таблицы доступны только администратору (серверная сессия)  
 4. **Контакты** → карта и погода  
 
 ---
 
 ## Деплой (ПР №4)
 
-Сайт развёрнут на Render: **https://kubik-and-co.onrender.com**
+Сайт: **https://kubik-and-co.onrender.com**
 
-Start Command: `gunicorn -b 0.0.0.0:$PORT wsgi:app`
+Start Command: `gunicorn -b 0.0.0.0:$PORT --chdir backend wsgi:app`
 
 ---
 
-## API (локально)
+## API
 
 | Метод | Путь | Описание |
 |---|---|---|
-| POST | `/api/register` | Регистрация |
-| POST | `/api/login` | Вход |
-| POST | `/api/orders` | Создать заказ |
-| GET | `/api/users` | Список пользователей |
-| GET | `/api/orders` | Список заказов |
-| GET | `/api/db-status` | Статус БД |
+| GET | `/api/games` | Каталог (опционально `?genre=`) |
+| GET | `/api/games/<id>` | Карточка игры и цена |
+| POST | `/api/register` | Регистрация (+ сессия) |
+| POST | `/api/login` | Вход (+ сессия) |
+| POST | `/api/logout` | Выход |
+| GET | `/api/me` | Текущий пользователь |
+| POST | `/api/orders` | Создать заказ (цена с сервера) |
+| GET | `/api/orders` | Заказы (свои / все для админа) |
+| GET | `/api/users` | Список пользователей (**только админ**) |
+| GET | `/api/db-status` | Статус БД (**только админ**) |
 
 ---
 

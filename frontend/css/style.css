@@ -929,10 +929,35 @@ body.modal-open {
   display: block;
 }
 
+.modal__dialog > #auth-title,
 .auth-form h2 {
   font-family: "Syne", sans-serif;
   font-size: 1.35rem;
   margin-bottom: 1rem;
+}
+
+.catalog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.filter-chip {
+  font-family: "Manrope", sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.filter-chip.is-active {
+  background: var(--felt);
+  color: var(--white);
+  border-color: var(--felt);
 }
 
 .auth-form label,

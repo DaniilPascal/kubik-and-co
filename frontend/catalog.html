@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Каталог — Кубик &amp; Ко</title>
   <meta name="description" content="Каталог настольных игр магазина «Кубик & Ко».">
-  <link rel="stylesheet" href="Style.css">
+  <link rel="stylesheet" href="css/style.css">
   <link rel="icon" href="images/logo.jpg" type="image/jpeg">
 </head>
 <body>
@@ -48,26 +48,9 @@
     </div>
   </footer>
 
-  <script src="js/games.js"></script>
-  <script src="js/app.js"></script>
-  <script>
-    (function () {
-      const grid = document.getElementById("catalog-grid");
-      if (!grid || !window.KUBIK_GAMES) return;
-      grid.innerHTML = window.KUBIK_GAMES.map(function (g) {
-        return (
-          '<a class="game-card game-card--link" href="product.html?id=' + g.id + '">' +
-            '<img src="' + g.image + '" alt="' + g.short + '">' +
-            '<div class="game-card-body">' +
-              "<h3>" + g.short + "</h3>" +
-              '<p class="game-meta">' + g.players + " игроков · " + g.time + " · " + g.age + "</p>" +
-              '<p class="price">' + g.price.toLocaleString("ru-RU") + " ₽</p>" +
-              '<span class="btn btn-primary btn-sm">Купить</span>' +
-            "</div>" +
-          "</a>"
-        );
-      }).join("");
-    })();
-  </script>
+  <script src="js/api.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/catalog.js"></script>
 </body>
 </html>

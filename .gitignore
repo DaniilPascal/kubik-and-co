@@ -8,3 +8,6 @@ venv/
 *.log
 .idea/
 .vscode/
+*.db
+backend/database/kubik.db
+
